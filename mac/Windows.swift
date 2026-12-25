@@ -10,7 +10,11 @@ struct OpenWindow: Identifiable, @unchecked Sendable {
 
 enum Windows {
     static var allowed: Bool { AXIsProcessTrusted() }
-    static func ask() { _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary) }
+    /// macOS öz sualını yalnız bir dəfə göstərir, ona görə lazımi ayar səhifəsini də birbaşa açırıq.
+    static func ask() {
+        _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)      // tətbiqi siyahıya salır
+        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
+    }
 
     private static func get(_ e: AXUIElement, _ name: String) -> CFTypeRef? {
         var v: CFTypeRef?

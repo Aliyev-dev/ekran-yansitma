@@ -20,23 +20,24 @@ final class TabletDisplay {
         guard let v = CGVirtualDisplay(descriptor: d) else { return nil }
         let s = CGVirtualDisplaySettings()
         // Bütün rejimlər əvvəlcədən verilir: sonradan dəyişəndə macOS siyahını gec yeniləyir.
-        s.modes = [(2560, 1600), (1920, 1200), (1680, 1050), (1440, 900), (1280, 800)].map { CGVirtualDisplayMode(width: $0.0, height: $0.1, refreshRate: 60) }
+        s.modes = [(2560, 1600), (2304, 1440), (1920, 1200), (1680, 1050), (1440, 900), (1280, 800), (1152, 720)].map { CGVirtualDisplayMode(width: $0.0, height: $0.1, refreshRate: 60) }
         s.hiDPI = 1
         guard v.apply(s), v.displayID != 0 else { return nil }
         display = v
         id = v.displayID
     }
 
-    /// Aydın: 2560×1600 piksel, yazı ölçüsü 1280×800 kimi (Retina). Axıcı: 1920×1200.
+    /// Aydın: verilən piksel eni Retina kimi, yazı ölçüsü onun yarısı qədər. nil: axıcı, 1920×1200.
     /// İstifadəçinin Sistem Ayarlarında seçdiyi uyğun kiçik rejimə toxunmur.
-    func use(sharp: Bool) async {
+    func use(sharp: Int?) async {
         func fits(_ m: CGDisplayMode) -> Bool {
-            sharp ? m.width == 1280 && m.pixelWidth == 2560 : m.width <= 1920 && m.pixelWidth == m.width
+            if let sharp { return m.pixelWidth == sharp && m.width == sharp / 2 }
+            return m.width <= 1920 && m.pixelWidth == m.width
         }
         for _ in 0..<15 {
             if let now = CGDisplayCopyDisplayMode(id), fits(now) { return }
             let all = CGDisplayCopyAllDisplayModes(id, [kCGDisplayShowDuplicateLowResolutionModes: true] as CFDictionary) as? [CGDisplayMode] ?? []
-            if let m = all.first(where: { fits($0) && $0.width == (sharp ? 1280 : 1920) }) { CGDisplaySetDisplayMode(id, m, nil) }
+            if let m = all.first(where: { fits($0) && $0.width == sharp.map { $0 / 2 } ?? 1920 }) { CGDisplaySetDisplayMode(id, m, nil) }
             try? await Task.sleep(for: .milliseconds(200))
         }
     }

@@ -47,7 +47,10 @@ final class Link: @unchecked Sendable {
     private let queue: DispatchQueue
     private var sendKey: SymmetricKey!, recvKey: SymmetricKey!
     private var sendCount: UInt64 = 0, recvCount: UInt64 = 0
-    private(set) var fps1920 = 0, fps2560 = 0
+    /// Planşetin video çipinin bu enlərdə (16:10) açdığı kadr sayı; dəstəkləmirsə 0.
+    private(set) var fps1920 = 0, fps2304 = 0, fps2560 = 0
+    /// “Ən aydın” rejimin eni: çipin bacardığı ən böyük ölçü.
+    var sharpWidth: Int? { fps2560 >= 30 ? 2560 : fps2304 >= 30 ? 2304 : nil }
 
     init(to endpoint: NWEndpoint, queue: DispatchQueue) {
         let tcp = NWProtocolTCP.Options()
@@ -147,7 +150,8 @@ final class Link: @unchecked Sendable {
 
         let theirs = try P256.KeyAgreement.PublicKey(x963Representation: m2.cut(0, 65))
         let tablet = m2.cut(81, 16)
-        fps1920 = m2.u16(98); fps2560 = m2.u16(100)
+        fps1920 = m2.u16(98) & 0xff; fps2304 = m2.u16(98) >> 8      // 1.1-ə qədər yuxarı bayt həmişə 0 idi
+        fps2560 = m2.u16(100)
 
         var hash = SHA256()
         for m in [m1, m2, m3] { hash.update(data: Data(u32: UInt32(m.count))); hash.update(data: m) }

@@ -14,7 +14,7 @@ Mac üçün simsiz ikinci ekran: Android planşeti eyni Wi-Fi üzərindən Mac-�
 3. İlk dəfə planşeti seç, planşetdəki 6 rəqəmli kodu Mac-da yaz, planşetdə **Qəbul et** bas. Sonra özü qoşulur.
 4. **Planşetə göndər** siyahısından pəncərə seç və ya pəncərəni planşetə sürüşdür.
 
-**Görüntü** seçimi: “Axıcı” 1920×1200, “Ən aydın” 2560×1600 (Retina, planşetin video çipi bacarırsa).
+**Görüntü** seçimi: “Axıcı” 1920×1200, “Ən aydın” 2560×1600 və ya 2304×1440 (Retina; planşetin video çipinin açdığı ən böyüyü seçilir).
 
 Mac icazələri: **Ekran yazma** (planşet ekranını götürmək), **Erişilebilirlik** (yalnız pəncərəni bir kliklə göndərmək üçün, məcburi deyil).
 

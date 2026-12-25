@@ -142,9 +142,9 @@ struct Panel: View {
             Picker("Görüntü", selection: $model.sharp) {
                 Text("Axıcı").tag(false)
                 Text("Ən aydın").tag(true)
-            }.pickerStyle(.segmented).labelsHidden().disabled(!model.sharpAllowed)
-            caption(!model.sharpAllowed ? "Bu planşetin video çipi 2560×1600 görüntünü açmır."
-                    : model.sharp ? "2560×1600: yazı daha aydındır, Wi-Fi-a yük artır."
+            }.pickerStyle(.segmented).labelsHidden().disabled(model.sharpWidth == nil)
+            caption(model.sharpWidth == nil ? "Bu planşetin video çipi daha aydın görüntünü açmır."
+                    : model.sharp ? "\(size(model.sharpWidth)): yazı daha aydındır, Wi-Fi-a yük artır."
                     : "1920×1200: hərəkət daha axıcıdır.")
         }
         Button { model.userStop() } label: { Label("Dayandır", systemImage: "stop.fill") }.buttonStyle(Big(kind: .danger))
@@ -176,8 +176,8 @@ struct Panel: View {
                 .buttonStyle(.borderless).help("Siyahını yenilə").accessibilityLabel("Siyahını yenilə")
         }
         if !model.canMove {
-            caption("Pəncərəni planşetə sürüşdür. Bir kliklə göndərmək üçün isə bir dəfə icazə lazımdır.")
-            Button("İcazə pəncərəsini aç") { Windows.ask() }.buttonStyle(Big())
+            caption("Pəncərəni planşetə sürüşdür. Bir kliklə göndərmək üçün Erişilebilirlik siyahısında “Ekran Yansitma” düyməsini yandır. Yanılıdırsa, söndürüb yenidən yandır.")
+            Button("Ayarlarda icazəni aç") { model.askToMove() }.buttonStyle(Big())
         } else if model.windows.isEmpty {
             caption("Göndəriləcək açıq pəncərə yoxdur.")
         }
@@ -213,6 +213,7 @@ struct Panel: View {
 
     // MARK: Hissələr
 
+    private func size(_ width: Int?) -> String { width.map { "\($0)×\($0 * 10 / 16)" } ?? "" }
     private func row(_ text: String, _ on: Binding<Bool>) -> some View {
         HStack { Text(text); Spacer(); Toggle(text, isOn: on).labelsHidden().toggleStyle(.switch).controlSize(.small) }
     }

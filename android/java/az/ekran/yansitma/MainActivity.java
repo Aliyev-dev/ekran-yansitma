@@ -239,13 +239,13 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     }
 
     private void serve(ServerSocket s) {
-        int fast = Player.maxFps(1920, 1200), sharp = Player.maxFps(2560, 1600);
-        Log.i(TAG, "dekoder: 1920x1200=" + fast + " 2560x1600=" + sharp);
+        int fast = Player.maxFps(1920, 1200), mid = Player.maxFps(2304, 1440), sharp = Player.maxFps(2560, 1600);
+        Log.i(TAG, "dekoder: 1920x1200=" + fast + " 2304x1440=" + mid + " 2560x1600=" + sharp);
         while (server == s) {
             try (Socket c = s.accept()) {
                 current = c;
                 if (!Net.isLocal(c.getInetAddress())) continue;
-                session(c, fast, sharp);
+                session(c, fast, mid, sharp);
             } catch (Exception e) {
                 if (server == s) Log.i(TAG, "bağlantı bitdi: " + e);
             } finally {
@@ -256,9 +256,9 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         }
     }
 
-    private void session(Socket c, int fast, int sharp) throws Exception {
+    private void session(Socket c, int fast, int mid, int sharp) throws Exception {
         BlockingQueue<Boolean> answer = new LinkedBlockingQueue<>();
-        Link l = link = new Link(c, me(), fast, sharp, new Link.Store() {
+        Link l = link = new Link(c, me(), fast, mid, sharp, new Link.Store() {
             private String key(byte[] mac) { return "mac:" + Base64.encodeToString(mac, Base64.NO_WRAP); }
             @Override public byte[] get(byte[] mac) {
                 String s = prefs.getString(key(mac), null);

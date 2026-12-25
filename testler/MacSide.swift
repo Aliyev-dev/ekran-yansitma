@@ -47,7 +47,7 @@ struct MacSide {
 
         // 1. İlk tanışlıq və hər iki istiqamətdə şifrəli məlumat (böyük kadr da daxil).
         let first = try await open(readCode)
-        guard first.fps1920 == 60, first.fps2560 == 30 else { throw Fail("dekoder məlumatı səhv oxundu") }
+        guard first.fps1920 == 240, first.fps2304 == 66, first.fps2560 == 0, first.sharpWidth == 2304 else { throw Fail("dekoder məlumatı səhv oxundu") }
         for size in [1, 5_000, 1_500_000] {
             let d = Data.random(size)
             q.async { first.send(d) }

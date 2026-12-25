@@ -30,16 +30,16 @@ final class Model: NSObject, ObservableObject, SCContentSharingPickerObserver, S
     @Published var error = ""
     @Published var stats = Stats()
     @Published var code = ""
-    @Published var sharpAllowed = false
+    @Published var sharpWidth: Int?          // nil: planşet daha aydın görüntünü açmır
     @Published var sharp = UserDefaults.standard.bool(forKey: "sharp") {
         didSet {
             UserDefaults.standard.set(sharp, forKey: "sharp")
-            if let link, live || phase == .choose { streamer.attach(link, sharp: useSharp) }
+            if let link, live || phase == .choose { streamer.attach(link, sharp: useSharp != nil) }
             Task { await resize() }             // yenidən qoşulanda açar hələ yoxdur, onda run() özü tətbiq edir
         }
     }
     var live: Bool { phase == .live }
-    private var useSharp: Bool { sharp && sharpAllowed }
+    private var useSharp: Int? { sharp ? sharpWidth : nil }
 
     private let pairings = Pairings(file: .applicationSupportDirectory.appending(path: "EkranYansitma/pairings.json"))
     private let streamer = Streamer()
@@ -54,6 +54,7 @@ final class Model: NSObject, ObservableObject, SCContentSharingPickerObserver, S
     @Published var ownOn = false
     private var lastStop = Date.distantPast
     private var resizing = false
+    private var waiting: Task<Void, Never>?
     /// Planşetdə tətbiq açılanda özü qoşulur. “Dayandır” basılanda növbəti seçimə qədər gözləyir.
     @Published var auto = UserDefaults.standard.object(forKey: "auto") as? Bool ?? true {
         didSet { UserDefaults.standard.set(auto, forKey: "auto"); resume() }
@@ -141,8 +142,8 @@ final class Model: NSObject, ObservableObject, SCContentSharingPickerObserver, S
                 try await l.connect(name: Host.current().localizedName ?? "Mac", pairings: pairings) { await self.askCode() }
                 try Task.checkCancellation()
                 tries = 0; paused = false
-                sharpAllowed = l.fps2560 >= 30
-                streamer.attach(l, sharp: useSharp)
+                sharpWidth = l.sharpWidth
+                streamer.attach(l, sharp: useSharp != nil)
                 UserDefaults.standard.set(t.name, forKey: "lastTablet")
                 if filter == nil {
                     phase = .choose
@@ -282,6 +283,18 @@ final class Model: NSObject, ObservableObject, SCContentSharingPickerObserver, S
 
     @Published var windows: [OpenWindow] = []
     @Published var canMove = Windows.allowed
+    /// Ayarı açır və icazə verilən kimi siyahını özü göstərir.
+    func askToMove() {
+        Windows.ask()
+        waiting?.cancel()
+        waiting = Task {
+            for _ in 0..<180 {
+                try? await Task.sleep(for: .seconds(1))
+                if Task.isCancelled { return }
+                if Windows.allowed { refreshWindows(); return }
+            }
+        }
+    }
     func refreshWindows() {
         canMove = Windows.allowed
         guard let own, canMove else { windows = []; return }
@@ -317,11 +330,11 @@ final class Model: NSObject, ObservableObject, SCContentSharingPickerObserver, S
     private func config(_ f: SCContentFilter) -> SCStreamConfiguration {
         let c = SCStreamConfiguration()
         let w = f.contentRect.width * CGFloat(f.pointPixelScale), h = f.contentRect.height * CGFloat(f.pointPixelScale)
-        let (mw, mh): (CGFloat, CGFloat) = useSharp ? (2560, 1600) : (1920, 1200)
+        let mw = CGFloat(useSharp ?? 1920), mh = mw * 10 / 16
         let k = min(1, mw / max(w, 1), mh / max(h, 1))
         c.width = max(64, Int(w * k) / 2 * 2)
         c.height = max(64, Int(h * k) / 2 * 2)
-        let top = useSharp ? link?.fps2560 : link?.fps1920
+        let top = useSharp == 2560 ? link?.fps2560 : useSharp == 2304 ? link?.fps2304 : link?.fps1920
         c.minimumFrameInterval = CMTime(value: 1, timescale: CMTimeScale(min(60, max(30, top ?? 30))))
         c.pixelFormat = kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
         c.queueDepth = 6

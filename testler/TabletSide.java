@@ -19,7 +19,7 @@ final class TabletSide {
             say("PORT " + server.getLocalPort());
             for (String answer : args) {
                 try (Socket s = server.accept()) {
-                    Link l = new Link(s, me, 60, 30, new Link.Store() {
+                    Link l = new Link(s, me, 240, 66, 0, new Link.Store() {
                         @Override public byte[] get(byte[] mac) { return known.get(Arrays.toString(mac)); }
                         @Override public void put(byte[] mac, byte[] key) { known.put(Arrays.toString(mac), key); }
                     }, new Link.Prompt() {

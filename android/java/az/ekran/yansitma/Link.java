@@ -25,7 +25,7 @@ final class Link implements Closeable {
     private long sendCount, recvCount;
 
     /** Tanışlığı bitirir və hazır bağlantı qaytarır; alınmasa, xəta atır. */
-    Link(Socket socket, byte[] me, int fps1920, int fps2560, Store store, Prompt prompt) throws Exception {
+    Link(Socket socket, byte[] me, int fps1920, int fps2304, int fps2560, Store store, Prompt prompt) throws Exception {
         this.socket = socket;
         socket.setTcpNoDelay(true);
         socket.setSoTimeout(5000);
@@ -44,7 +44,7 @@ final class Link implements Closeable {
         byte[] nonce = new byte[16];
         new SecureRandom().nextBytes(nonce);
         byte[] old = store.get(mac);
-        byte[] m2 = join(encode((ECPublicKey) mine.getPublic()), nonce, me, new byte[] {(byte) (old != null ? 1 : 0)}, u16(fps1920), u16(fps2560));
+        byte[] m2 = join(encode((ECPublicKey) mine.getPublic()), nonce, me, new byte[] {(byte) (old != null ? 1 : 0)}, u16(fps2304 << 8 | fps1920), u16(fps2560));
         writeRaw(m2);
         byte[] m3 = readRaw(256);
         if (m3.length != 81 || !MessageDigest.isEqual(sha(m3), commit)) throw new IOException("commit");
