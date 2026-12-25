@@ -1,56 +1,93 @@
 # Ekran Yansıtma
 
-Mac üçün simsiz ikinci ekran: Android planşeti eyni Wi-Fi üzərindən Mac-ın ayrıca ekranına çevirir. AirPlay istifadə etmir, ona görə televizor eyni vaxtda AirPlay ilə qoşulu qala bilir.
+English | [Azərbaycanca](README.az.md)
 
-## Qurmaq
+Turns an Android tablet into a wireless extra display for a Mac. The tablet appears in macOS as a real, separate monitor: drag a window to it and keep working.
 
-- **Planşet:** `dist/EkranYansitma.apk` faylını planşetə köçür və quraşdır (Android 8+).
-- **Mac:** `mac/build.sh` işə sal, yaranan `dist/Ekran Yansitma.app` tətbiqini Applications qovluğuna köçür (Apple Silicon, macOS 15+).
+It does not use AirPlay, so a TV can stay connected over AirPlay at the same time. I use it with three displays: the Mac, a TV and the tablet.
 
-## İstifadə
+<p>
+  <img src="sekiller/panel.png" width="340" alt="Mac menu bar panel with frame rate, latency, tablet position and picture mode">
+  <img src="sekiller/kod.png" width="340" alt="Mac menu bar panel asking for the 6-digit pairing code shown on the tablet">
+</p>
 
-1. Planşetdə Ekran Yansıtma tətbiqini aç.
-2. Mac-da tətbiqi aç. İkonu yuxarı menyu sətrində görünür.
-3. İlk dəfə planşeti seç, planşetdəki 6 rəqəmli kodu Mac-da yaz, planşetdə **Qəbul et** bas. Sonra özü qoşulur.
-4. **Planşetə göndər** siyahısından pəncərə seç və ya pəncərəni planşetə sürüşdür.
+*The Mac menu bar panel, shown with sample data. The interface is in Azerbaijani.*
 
-**Planşetin yeri:** paneldə Solda, Sağda, Yuxarıda və ya Aşağıda seç; pəncərəni o tərəfə sürüşdürəndə planşetə keçir.
+## Features
 
-**Görüntü** seçimi: “Axıcı” 1920×1200, “Ən aydın” 2560×1600 və ya 2304×1440 (Retina; planşetin video çipinin açdığı ən böyüyü seçilir).
+- A virtual display at 1920×1200, or Retina at 2304×1440 or 2560×1600, whichever the tablet's video chip can decode
+- Finds the tablet on the local network and reconnects by itself after the first pairing
+- Choose where the tablet sits: left, right, above or below the Mac
+- Can also show an existing display, a window or an app instead
+- End-to-end encrypted, no account or server
+- No third-party libraries in the Mac and Android apps
 
-Mac icazələri: **Ekran yazma** (planşet ekranını götürmək), **Erişilebilirlik** (yalnız pəncərəni bir kliklə göndərmək üçün, məcburi deyil).
+## How it works
 
-## Kod
+```mermaid
+flowchart LR
+  subgraph Mac [Mac · Swift]
+    A[Virtual display] --> B[ScreenCaptureKit] --> C[H.264 encoder<br>VideoToolbox] --> D[AES-GCM]
+  end
+  subgraph Tablet [Android · Java]
+    E[AES-GCM] --> F[MediaCodec] --> G[Screen]
+  end
+  D -- "TCP over Wi-Fi" --> E
+  G -. "frame acknowledgements" .-> C
+```
 
-| Fayl | Vəzifəsi |
+### Keeping latency low
+
+The tablet acknowledges each frame once it is displayed. When four frames are still unacknowledged, the Mac stops encoding and keeps only the newest one, so a slow network lowers the frame rate instead of building up delay. The bitrate adapts between 2 and 25 Mbit/s.
+
+This caused a problem of its own. If a Wi-Fi packet was lost while the Mac was waiting, TCP had no new data to reveal the loss, and the picture froze for about 0.2 s. The Mac now sends tiny probe messages when an acknowledgement is late, so the loss is noticed sooner.
+
+Measured on a Redmi Pad 2 at 2304×1440 with constantly moving text, 25 seconds per run:
+
+| | Before | After, run 1 | After, run 2 |
+|---|---|---|---|
+| Freezes over 0.1 s | 13 | 4 | 3 |
+| Total time frozen | 2.8 s | 0.8 s | 0.7 s |
+
+The tablet showed about 40–53 frames per second in these runs. Results depend on the Wi-Fi network.
+
+### Security
+
+- Every connection uses a fresh ECDH (P-256) key exchange. Keys are derived with HKDF and all data is encrypted with AES-GCM.
+- On first pairing, the tablet shows a 6-digit code derived from the handshake. The Mac commits to its key before it sees the tablet's, so a device in the middle cannot search for a matching code.
+- Later connections are authenticated with the key saved during pairing.
+- The tablet only accepts connections from the local network.
+
+The protocol is my own design and has not been independently audited.
+
+## Build and install
+
+Requires an Apple Silicon Mac with macOS 15 or later and a tablet with Android 8 or later. There are no ready-made downloads yet.
+
+| Command | Result | Needs |
+|---|---|---|
+| `mac/build.sh` | `dist/Ekran Yansitma.app` | Xcode |
+| `android/build.sh` | `dist/EkranYansitma.apk` | Android Studio, SDK 36, build-tools 36.0.0 |
+| `testler/run.sh` | Runs the Mac and tablet protocol code against each other, no tablet needed | Both |
+
+1. Copy the app to Applications and install the APK on the tablet.
+2. Open both apps on the same Wi-Fi network.
+3. Pick the tablet in the Mac's menu bar panel, type the 6-digit code and tap **Qəbul et** (Accept) on the tablet.
+
+macOS asks for the Screen Recording permission. Accessibility is optional and only needed to send a window to the tablet with one click.
+
+The first Android build creates a signing key, `android/dev.keystore`. Keep it private and backed up, because updates must be signed with the same key.
+
+## Project layout
+
+| Path | Contents |
 |---|---|
-| `mac/App.swift` | Qoşulma, ekranın götürülməsi |
-| `mac/Panel.swift` | Menyu panelinin görünüşü |
-| `mac/TabletDisplay.swift`, `VirtualDisplay.h` | Planşet üçün virtual Mac ekranı |
-| `mac/Side.swift` | Planşet ekranının Mac-a görə yeri |
-| `mac/Windows.swift` | Pəncərə siyahısı və planşetə köçürmə |
-| `mac/Streamer.swift` | H.264 kodlama və kadrların növbəsi |
-| `mac/Link.swift` | Şifrəli bağlantı (Mac tərəfi) |
-| `android/.../Link.java` | Şifrəli bağlantı (planşet tərəfi) |
-| `android/.../Net.java` | Qoşulan cihazın yerli şəbəkədə olduğunu yoxlayır |
-| `android/.../Player.java` | Görüntünün açılması |
-| `android/.../MainActivity.java` | Planşet ekranı, şəbəkədə görünmə |
-| `testler/` | Mac və planşet kodunun birgə testi |
-| `brauzer-versiyasi/` | İlk versiya: WebRTC ilə brauzerdə göstərmə |
+| `mac/` | Mac app: virtual display, capture, encoding, panel |
+| `android/` | Tablet app: pairing, decoding, display |
+| `testler/` | Cross-language protocol test |
+| `brauzer-versiyasi/` | The first version: WebRTC in a browser, with a Node.js server |
 
-## Yığmaq
+## Limitations
 
-- `mac/build.sh`: Xcode lazımdır.
-- `android/build.sh`: Android Studio, SDK 36 və build-tools 36.0.0 lazımdır.
-- `testler/run.sh`: tanışlığı və şifrəni planşetsiz yoxlayır. `Link.swift` və ya `Link.java` dəyişəndə mütləq işə sal.
-
-`android/dev.keystore` imza açarıdır. İtirmə və heç kimlə paylaşma: yeni APK köhnənin üstünə yalnız eyni açarla qurulur. `.gitignore` onu Git-dən kənarda saxlayır.
-
-## Təhlükəsizlik
-
-Hər bağlantıda yeni ECDH açarı yaranır, məlumat AES-GCM ilə şifrələnir. İlk tanışlıqda 6 rəqəmli kod ortada başqa cihaz olmadığını yoxlayır.
-
-## Məhdudiyyətlər
-
-- Səs planşetə getmir.
-- Virtual ekran Apple-ın sənədləşdirmədiyi `CGVirtualDisplay` sinfindən istifadə edir, macOS yenilənəndə pozula bilər.
+- No audio.
+- The virtual display relies on `CGVirtualDisplay`, an undocumented macOS class, so a macOS update may break it.
