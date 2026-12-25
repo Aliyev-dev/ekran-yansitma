@@ -241,6 +241,7 @@ final class Model: NSObject, ObservableObject, SCContentSharingPickerObserver, S
         for _ in 0..<20 {                           // macOS yeni ekranı və ölçüsünü bir az gec göstərir
             let all = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false).displays
             if let found = all.first(where: { $0.displayID == d.id }), found.width == Int(CGDisplayBounds(d.id).width) {
+                restoreSide()                       // yeni ekranın və ya ölçünün yerini macOS dəyişə bilər
                 return SCContentFilter(display: found, excludingWindows: [])
             }
             try await Task.sleep(for: .milliseconds(250))
@@ -268,7 +269,7 @@ final class Model: NSObject, ObservableObject, SCContentSharingPickerObserver, S
     }
     private func dropOwn() {
         if own != nil { log("planşet ekranı bağlandı, mərhələ=\(phase)") }
-        own = nil; ownOn = false; windows = []
+        own = nil; ownOn = false; windows = []; side = nil
     }
     /// Planşet ekranından bilərəkdən çıxış: Ekran, Pəncərə, Proqram düymələri yalnız bundan sonra görünür.
     func leaveOwn() {
@@ -283,6 +284,19 @@ final class Model: NSObject, ObservableObject, SCContentSharingPickerObserver, S
 
     @Published var windows: [OpenWindow] = []
     @Published var canMove = Windows.allowed
+    /// Planşet Mac-ın hansı tərəfindədir. Seçim yadda qalır, növbəti qoşulmada da tətbiq olunur.
+    @Published private(set) var side: Side?
+    func place(_ s: Side) {
+        guard let own else { return }
+        error = ""
+        if s.place(own.id) { UserDefaults.standard.set(s.rawValue, forKey: "side") } else { error = "Planşetin yeri dəyişmədi. Sistem Ayarları → Ekranlar bölməsindən yoxla." }
+        refreshWindows()
+    }
+    private func restoreSide() {
+        guard let own, let s = Side(rawValue: UserDefaults.standard.string(forKey: "side") ?? ""), Side.current(of: own.id) != s else { return }
+        s.place(own.id)
+    }
+
     /// Ayarı açır və icazə verilən kimi siyahını özü göstərir.
     func askToMove() {
         Windows.ask()
@@ -297,6 +311,10 @@ final class Model: NSObject, ObservableObject, SCContentSharingPickerObserver, S
     }
     func refreshWindows() {
         canMove = Windows.allowed
+        if let own, !resizing, filter != nil {
+            side = Side.current(of: own.id)
+            if let side { UserDefaults.standard.set(side.rawValue, forKey: "side") }      // Sistem Ayarlarında dəyişibsə, onu saxla
+        }
         guard let own, canMove else { windows = []; return }
         let area = CGDisplayBounds(own.id)
         Task { let l = await Task.detached { Windows.list(except: area) }.value; if ownOn { windows = l } }

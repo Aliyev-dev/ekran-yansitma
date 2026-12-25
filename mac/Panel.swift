@@ -9,7 +9,7 @@ private extension Color {
 /// Bütün düymələrin ortaq görünüşü: əsas, adi və qırmızı.
 private struct Big: ButtonStyle {
     enum Kind { case main, plain, danger }
-    var kind = Kind.plain
+    var kind = Kind.plain, inset = 12.0
     @Environment(\.isEnabled) private var enabled
     @State private var hover = false
 
@@ -18,7 +18,7 @@ private struct Big: ButtonStyle {
         configuration.label
             .font(.body.weight(kind == .main ? .semibold : .medium))
             .lineLimit(1)
-            .padding(.horizontal, 12)
+            .padding(.horizontal, inset)
             .frame(maxWidth: .infinity, minHeight: 38)
             .foregroundStyle(kind == .main ? Color.white : kind == .danger ? .red : .primary)
             .background(fill, in: shape)
@@ -169,6 +169,16 @@ struct Panel: View {
     }
 
     @ViewBuilder private var windows: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Planşet Mac-ın hansı tərəfindədir?").font(.headline)
+            HStack(spacing: 6) {
+                place(.left, "Solda", "arrow.left")
+                place(.right, "Sağda", "arrow.right")
+                place(.up, "Yuxarıda", "arrow.up")
+                place(.down, "Aşağıda", "arrow.down")
+            }
+            caption("Pəncərəni başlığından tutub bu tərəfə sürüşdür, planşetə keçəcək.")
+        }
         HStack {
             Text("Planşetə göndər").font(.headline)
             Spacer()
@@ -176,7 +186,7 @@ struct Panel: View {
                 .buttonStyle(.borderless).help("Siyahını yenilə").accessibilityLabel("Siyahını yenilə")
         }
         if !model.canMove {
-            caption("Pəncərəni planşetə sürüşdür. Bir kliklə göndərmək üçün Erişilebilirlik siyahısında “Ekran Yansitma” düyməsini yandır. Yanılıdırsa, söndürüb yenidən yandır.")
+            caption("Bir kliklə göndərmək üçün açılan ayarda + basıb Applications qovluğundan “Ekran Yansitma” seç. Siyahıda varsa, yandır.")
             Button("Ayarlarda icazəni aç") { model.askToMove() }.buttonStyle(Big())
         } else if model.windows.isEmpty {
             caption("Göndəriləcək açıq pəncərə yoxdur.")
@@ -227,6 +237,13 @@ struct Panel: View {
         .padding(.horizontal, 4).frame(maxWidth: .infinity, minHeight: 42)
         .background(.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
         .accessibilityElement(children: .combine)
+    }
+    private func place(_ side: Side, _ name: String, _ icon: String) -> some View {
+        Button { model.place(side) } label: {
+            VStack(spacing: 3) { Image(systemName: icon); Text(name).font(.caption).minimumScaleFactor(0.8) }.padding(.vertical, 6)
+        }
+        .buttonStyle(Big(kind: model.side == side ? .main : .plain, inset: 4))
+        .accessibilityLabel("Planşet \(name.lowercased())").accessibilityAddTraits(model.side == side ? .isSelected : [])
     }
     private func choice(_ name: String, _ icon: String, _ style: SCShareableContentStyle) -> some View {
         Button { model.pick(style) } label: {
