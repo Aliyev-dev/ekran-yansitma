@@ -3,9 +3,10 @@
 import CoreGraphics
 import Foundation
 
+@MainActor
 final class TabletDisplay {
     private let display: CGVirtualDisplay          // obyekt silinəndə ekran da yox olur
-    var id: CGDirectDisplayID { display.displayID }
+    let id: CGDirectDisplayID
 
     init?(name: String) {
         // macOS yenilənib bu sinifləri silibsə, çökmək əvəzinə nil qaytar.
@@ -13,14 +14,30 @@ final class TabletDisplay {
         let d = CGVirtualDisplayDescriptor()
         d.queue = .main
         d.name = name
-        d.maxPixelsWide = 1920; d.maxPixelsHigh = 1200
-        d.sizeInMillimeters = CGSize(width: 518, height: 324)      // real ölçü yazılsa, macOS Retina sayıb 960×600 seçir
-        d.vendorID = 0xE4A1; d.productID = 2; d.serialNum = 1      // sabit: macOS yerini yadda saxlasın
+        d.maxPixelsWide = 2560; d.maxPixelsHigh = 1600
+        d.sizeInMillimeters = CGSize(width: 518, height: 324)      // real ölçü yazılsa, macOS özü xırda Retina rejimi seçir
+        d.vendorID = 0xE4A1; d.productID = 3; d.serialNum = 1      // sabit: macOS yerini yadda saxlasın
         guard let v = CGVirtualDisplay(descriptor: d) else { return nil }
         let s = CGVirtualDisplaySettings()
-        s.modes = [(1920, 1200), (1680, 1050), (1440, 900), (1280, 800)].map { CGVirtualDisplayMode(width: $0.0, height: $0.1, refreshRate: 60) }
-        s.hiDPI = 0
+        // Bütün rejimlər əvvəlcədən verilir: sonradan dəyişəndə macOS siyahını gec yeniləyir.
+        s.modes = [(2560, 1600), (1920, 1200), (1680, 1050), (1440, 900), (1280, 800)].map { CGVirtualDisplayMode(width: $0.0, height: $0.1, refreshRate: 60) }
+        s.hiDPI = 1
         guard v.apply(s), v.displayID != 0 else { return nil }
         display = v
+        id = v.displayID
+    }
+
+    /// Aydın: 2560×1600 piksel, yazı ölçüsü 1280×800 kimi (Retina). Axıcı: 1920×1200.
+    /// İstifadəçinin Sistem Ayarlarında seçdiyi uyğun kiçik rejimə toxunmur.
+    func use(sharp: Bool) async {
+        func fits(_ m: CGDisplayMode) -> Bool {
+            sharp ? m.width == 1280 && m.pixelWidth == 2560 : m.width <= 1920 && m.pixelWidth == m.width
+        }
+        for _ in 0..<15 {
+            if let now = CGDisplayCopyDisplayMode(id), fits(now) { return }
+            let all = CGDisplayCopyAllDisplayModes(id, [kCGDisplayShowDuplicateLowResolutionModes: true] as CFDictionary) as? [CGDisplayMode] ?? []
+            if let m = all.first(where: { fits($0) && $0.width == (sharp ? 1280 : 1920) }) { CGDisplaySetDisplayMode(id, m, nil) }
+            try? await Task.sleep(for: .milliseconds(200))
+        }
     }
 }

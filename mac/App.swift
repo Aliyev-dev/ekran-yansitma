@@ -34,8 +34,8 @@ final class Model: NSObject, ObservableObject, SCContentSharingPickerObserver, S
     @Published var sharp = UserDefaults.standard.bool(forKey: "sharp") {
         didSet {
             UserDefaults.standard.set(sharp, forKey: "sharp")
-            if let link { streamer.attach(link, sharp: useSharp) }
-            Task { await applyFilter() }
+            if let link, live || phase == .choose { streamer.attach(link, sharp: useSharp) }
+            Task { await resize() }             // yenidən qoşulanda açar hələ yoxdur, onda run() özü tətbiq edir
         }
     }
     var live: Bool { phase == .live }
@@ -53,6 +53,7 @@ final class Model: NSObject, ObservableObject, SCContentSharingPickerObserver, S
     private var own: TabletDisplay?
     @Published var ownOn = false
     private var lastStop = Date.distantPast
+    private var resizing = false
     /// Planşetdə tətbiq açılanda özü qoşulur. “Dayandır” basılanda növbəti seçimə qədər gözləyir.
     @Published var auto = UserDefaults.standard.object(forKey: "auto") as? Bool ?? true {
         didSet { UserDefaults.standard.set(auto, forKey: "auto"); resume() }
@@ -69,10 +70,10 @@ final class Model: NSObject, ObservableObject, SCContentSharingPickerObserver, S
         c.excludedBundleIDs = [Bundle.main.bundleIdentifier ?? ""]
         picker.defaultConfiguration = c
         picker.add(self)
-        streamer.onStats = { s in Task { @MainActor [weak self] in self?.stats = s } }
-        streamer.onDead = { Task { @MainActor [weak self] in self?.link?.close() } }
+        streamer.onStats = { [weak self] s in Task { @MainActor [weak self] in self?.stats = s } }
+        streamer.onDead = { [weak self] in Task { @MainActor [weak self] in self?.link?.close() } }
         browse()
-        Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { _ in Task { @MainActor [weak self] in self?.resume() } }
+        Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { [weak self] _ in Task { @MainActor [weak self] in self?.resume() } }
     }
 
     func setAtLogin(_ on: Bool) {
@@ -83,7 +84,7 @@ final class Model: NSObject, ObservableObject, SCContentSharingPickerObserver, S
 
     private func browse() {
         let b = NWBrowser(for: .bonjour(type: "_ekranyansitma._tcp", domain: nil), using: .tcp)
-        b.browseResultsChangedHandler = { results, _ in
+        b.browseResultsChangedHandler = { [weak self] results, _ in
             let found = results.compactMap { r -> Tablet? in
                 guard case .service(let name, _, _, _) = r.endpoint else { return nil }
                 return Tablet(name: name, endpoint: r.endpoint)
@@ -94,7 +95,7 @@ final class Model: NSObject, ObservableObject, SCContentSharingPickerObserver, S
                 self.resume()
             }
         }
-        b.stateUpdateHandler = { state in
+        b.stateUpdateHandler = { [weak self] state in
             guard case .failed = state else { return }
             Task { @MainActor [weak self] in try? await Task.sleep(for: .seconds(2)); self?.browse() }
         }
@@ -152,7 +153,7 @@ final class Model: NSObject, ObservableObject, SCContentSharingPickerObserver, S
             } catch {
                 FileHandle.standardError.write(Data("\(Date()) bağlantı: \(error) ləğv=\(Task.isCancelled)\n".utf8))
                 l.close()
-                streamer.detach()
+                if link === l { streamer.detach() }         // ləğv olunan köhnə qoşulma yenisini kəsməsin
                 if Task.isCancelled { return }
                 tries += 1
                 if !hadPicture || tries > 15 {
@@ -172,7 +173,10 @@ final class Model: NSObject, ObservableObject, SCContentSharingPickerObserver, S
         code = ""
         return await withCheckedContinuation { codeReply = $0 }
     }
-    func submitCode() { phase = .connecting; codeReply?.resume(returning: code); codeReply = nil }
+    func submitCode() {
+        guard code.count == 6, codeReply != nil else { return }
+        phase = .connecting; codeReply?.resume(returning: code); codeReply = nil
+    }
 
     func stop() {
         job?.cancel(); job = nil
@@ -213,18 +217,15 @@ final class Model: NSObject, ObservableObject, SCContentSharingPickerObserver, S
         own = d; ownOn = true
         Task {
             do {
-                var found: SCDisplay?
-                for _ in 0..<20 where found == nil {        // macOS yeni ekranı bir az gec göstərir
-                    try await Task.sleep(for: .milliseconds(250))
-                    found = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false).displays.first { $0.displayID == d.id }
-                }
+                let want = useSharp
+                let f = try await ownFilter(d)
                 guard own === d, phase == .choose || phase == .live || phase == .retry else { return }
-                guard let found else { throw Fail("yeni ekran tapılmadı") }
                 if let s = stream { stream = nil; try? await s.stopCapture() }
                 streamer.clear()
-                filter = SCContentFilter(display: found, excludingWindows: [])
+                filter = f
                 if phase == .choose { phase = .live }
                 await applyFilter()
+                if want != useSharp { await resize() }      // ekran açılarkən seçim dəyişib
                 refreshWindows()
             } catch {
                 guard own === d else { return }
@@ -232,6 +233,37 @@ final class Model: NSObject, ObservableObject, SCContentSharingPickerObserver, S
                 self.error = "Planşet ekranı açılmadı: \(error.localizedDescription)"
             }
         }
+    }
+    /// Planşet ekranını seçilən aydınlığa keçirir və onu götürmək üçün filtr hazırlayır.
+    private func ownFilter(_ d: TabletDisplay) async throws -> SCContentFilter {
+        await d.use(sharp: useSharp)
+        for _ in 0..<20 {                           // macOS yeni ekranı və ölçüsünü bir az gec göstərir
+            let all = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false).displays
+            if let found = all.first(where: { $0.displayID == d.id }), found.width == Int(CGDisplayBounds(d.id).width) {
+                return SCContentFilter(display: found, excludingWindows: [])
+            }
+            try await Task.sleep(for: .milliseconds(250))
+        }
+        throw Fail("yeni ekran tapılmadı")
+    }
+    /// “Axıcı / Ən aydın” dəyişəndə.
+    private func resize() async {
+        guard !resizing else { return }             // gedən dəyişiklik aşağıda son seçimi özü götürür
+        resizing = true
+        defer { resizing = false }
+        while true {
+            let want = useSharp
+            if let d = own, filter != nil {
+                do {
+                    let f = try await ownFilter(d)
+                    guard own === d else { return }
+                    filter = f
+                } catch { self.error = "Görüntü ölçüsü dəyişmədi: \(error.localizedDescription)" }
+            }
+            await applyFilter()
+            if want == useSharp { break }
+        }
+        refreshWindows()
     }
     private func dropOwn() {
         if own != nil { log("planşet ekranı bağlandı, mərhələ=\(phase)") }
@@ -350,104 +382,6 @@ final class Model: NSObject, ObservableObject, SCContentSharingPickerObserver, S
             streamer.clear()
             dropOwn()
             if phase == .live { phase = .choose; self.error = "Paylaşma dayandı. Başqa ekran və ya proqram seç." }
-        }
-    }
-}
-
-struct Panel: View {
-    @ObservedObject var model: Model
-    var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            switch model.phase {
-            case .idle:
-                Text("Hansı planşetə göndərək?").font(.headline)
-                if model.tablets.isEmpty {
-                    HStack { ProgressView().controlSize(.small); Text("Planşet axtarılır…") }
-                    Text("Planşetdə Ekran Yansıtma tətbiqini aç. İkisi eyni Wi-Fi-da olmalıdır.").foregroundStyle(.secondary)
-                }
-                ForEach(model.tablets) { t in
-                    Button { model.userConnect(t) } label: { Label(t.name, systemImage: "ipad.landscape").frame(maxWidth: .infinity) }
-                        .controlSize(.large)
-                }
-            case .connecting:
-                HStack { ProgressView().controlSize(.small); Text("\(model.target?.name ?? "") ilə qoşulur…") }
-                Text("Planşetdə sual görünürsə, “Qəbul et” bas.").foregroundStyle(.secondary)
-                Button("Ləğv et") { model.userStop() }
-            case .code:
-                Text("Planşetdə görünən kodu yaz").font(.headline)
-                TextField("6 rəqəm", text: $model.code).font(.title2.monospacedDigit()).onSubmit { model.submitCode() }
-                HStack {
-                    Button("Təsdiqlə") { model.submitCode() }.buttonStyle(.borderedProminent).disabled(model.code.count < 6)
-                    Button("Ləğv et") { model.userStop() }
-                }
-            case .choose, .live, .retry:
-                Label(title, systemImage: model.live ? "checkmark.circle.fill" : "circle.dotted").font(.headline)
-                if model.live {
-                    Text("\(model.stats.width)×\(model.stats.height) · \(model.stats.fps) kadr/s · gecikmə \(model.stats.delay) ms · \(model.stats.megabits, specifier: "%.1f") Mbit/s")
-                        .font(.caption.monospacedDigit()).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                }
-                Button { model.useOwnDisplay() } label: {
-                    Label(model.ownOn ? "Planşet ekranı açıqdır" : "Planşet ekranı (ayrıca ekran)", systemImage: "rectangle.badge.plus").frame(maxWidth: .infinity)
-                }.controlSize(.large).buttonStyle(.borderedProminent).disabled(model.ownOn)
-                Text(model.ownOn ? "Buradakı pəncərə Mac-da səhifə dəyişəndə də işləyir." : "Mac-da səhifə dəyişəndə donmur.")
-                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                if model.needsPermission {
-                    Text("1. Ayarlarda “Ekran Yansitma” düyməsini yandır.\n2. Tətbiqi yenidən aç, qalanını özü edəcək.").font(.caption).fixedSize(horizontal: false, vertical: true)
-                    HStack {
-                        Button("1. Ayarları aç") { model.openPermission() }
-                        Button("2. Yenidən aç") { model.relaunch() }
-                    }
-                }
-                if model.ownOn {
-                    Text("Planşetə göndər:").font(.headline)
-                    if !model.canMove {
-                        Text("Pəncərəni planşetə sürüşdür. Bir kliklə göndərmək üçün isə bir dəfə icazə lazımdır.").font(.caption).fixedSize(horizontal: false, vertical: true)
-                        Button("İcazə pəncərəsini aç") { Windows.ask() }
-                    } else if model.windows.isEmpty {
-                        Text("Göndəriləcək açıq pəncərə yoxdur.").font(.caption).foregroundStyle(.secondary)
-                    }
-                    ForEach(model.windows.prefix(8)) { w in
-                        Button { model.send(w) } label: {
-                            Text(w.title.isEmpty ? w.app : "\(w.app): \(w.title)").lineLimit(1).truncationMode(.tail).frame(maxWidth: .infinity, alignment: .leading)
-                        }
-                    }
-                    Button("Planşet ekranını bağla, başqa üsul seç") { model.leaveOwn() }.buttonStyle(.link).font(.caption)
-                } else {
-                    Text("Və ya mövcud olanı göstər:")
-                    HStack {
-                        choice("Ekran", "display", .display)
-                        choice("Pəncərə", "macwindow", .window)
-                        choice("Proqram", "square.grid.2x2", .application)
-                    }
-                }
-                Picker("Görüntü", selection: $model.sharp) {
-                    Text("Axıcı").tag(false)
-                    Text("Ən aydın").tag(true)
-                }.pickerStyle(.segmented).disabled(!model.sharpAllowed)
-                Button("Dayandır", role: .destructive) { model.userStop() }
-            }
-            if !model.error.isEmpty { Text(model.error).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true) }
-            Divider()
-            Toggle("Planşet görünəndə özü qoşul", isOn: $model.auto)
-            Toggle("Mac açılanda işə düş", isOn: Binding(get: { model.atLogin }, set: { model.setAtLogin($0) }))
-            HStack {
-                Button("Planşetləri unut") { model.forget() }
-                Spacer()
-                Button("Çıx") { model.stop(); NSApp.terminate(nil) }
-            }.buttonStyle(.link)
-        }.padding(20).frame(width: 380)
-            .onAppear { model.refreshWindows() }
-            .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in model.refreshWindows() }
-    }
-    private func choice(_ name: String, _ icon: String, _ style: SCShareableContentStyle) -> some View {
-        Button { model.pick(style) } label: { Label(name, systemImage: icon).frame(maxWidth: .infinity) }
-            .controlSize(.large)
-    }
-    private var title: String {
-        switch model.phase {
-        case .live: "\(model.target?.name ?? "") planşetinə göndərilir"
-        case .retry: "Əlaqə kəsildi, yenidən qoşulur…"
-        default: "Qoşuldu. Nəyi göstərək?"
         }
     }
 }

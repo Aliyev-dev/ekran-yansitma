@@ -7,8 +7,8 @@ export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"; 
 OUT=$(mktemp -d); trap 'rm -rf "$OUT"' EXIT
 mkdir -p ../dist "$OUT/classes"
 "$T/aapt2" compile --dir res -o "$OUT/res.zip"
-"$T/aapt2" link -I "$J" --manifest AndroidManifest.xml -o "$OUT/a.apk" "$OUT/res.zip"
-javac -nowarn -Xlint:-options -source 17 -target 17 -classpath "$J" -d "$OUT/classes" java/az/ekran/yansitma/*.java
+"$T/aapt2" link -I "$J" --manifest AndroidManifest.xml --java "$OUT/gen" -o "$OUT/a.apk" "$OUT/res.zip"
+javac -nowarn -Xlint:-options -source 17 -target 17 -classpath "$J" -d "$OUT/classes" java/az/ekran/yansitma/*.java "$OUT"/gen/az/ekran/yansitma/R.java
 find "$OUT/classes" -name '*.class' -print0 | xargs -0 "$T/d8" --release --min-api 26 --lib "$J" --output "$OUT"
 (cd "$OUT" && zip -qj a.apk classes.dex)
 "$T/zipalign" -f 4 "$OUT/a.apk" "$OUT/b.apk"

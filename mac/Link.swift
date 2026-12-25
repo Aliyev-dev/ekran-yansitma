@@ -65,15 +65,20 @@ final class Link: @unchecked Sendable {
 
     private func open() async throws {
         try await withCheckedThrowingContinuation { (c: CheckedContinuation<Void, Error>) in
-            var done = false
-            conn.stateUpdateHandler = { state in
-                guard !done else { return }
+            conn.stateUpdateHandler = { [conn] state in
+                let result: Result<Void, Error>
                 switch state {
-                case .ready: done = true; c.resume()
-                case .failed(let e): done = true; c.resume(throwing: e)
-                case .cancelled: done = true; c.resume(throwing: Fail("Planşet cavab vermədi."))
-                default: break
+                case .ready: result = .success(())
+                case .failed(let e): result = .failure(e)
+                case .cancelled: result = .failure(Fail("Planşet cavab vermədi."))
+                case .waiting(let e):               // səbəbi jurnala yaz, bağlantı özü yenidən cəhd edir
+                    let why = conn.currentPath.map { "\($0.status) \($0.unsatisfiedReason)" } ?? ""
+                    FileHandle.standardError.write(Data("\(Date()) gözləyir: \(e) \(why)\n".utf8))
+                    return
+                default: return
                 }
+                conn.stateUpdateHandler = nil        // davam yalnız bir dəfə çağırıla bilər
+                c.resume(with: result)
             }
             conn.start(queue: queue)
         }

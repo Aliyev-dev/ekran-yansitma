@@ -14,26 +14,32 @@ Mac üçün simsiz ikinci ekran: Android planşeti eyni Wi-Fi üzərindən Mac-�
 3. İlk dəfə planşeti seç, planşetdəki 6 rəqəmli kodu Mac-da yaz, planşetdə **Qəbul et** bas. Sonra özü qoşulur.
 4. **Planşetə göndər** siyahısından pəncərə seç və ya pəncərəni planşetə sürüşdür.
 
+**Görüntü** seçimi: “Axıcı” 1920×1200, “Ən aydın” 2560×1600 (Retina, planşetin video çipi bacarırsa).
+
 Mac icazələri: **Ekran yazma** (planşet ekranını götürmək), **Erişilebilirlik** (yalnız pəncərəni bir kliklə göndərmək üçün, məcburi deyil).
 
 ## Kod
 
 | Fayl | Vəzifəsi |
 |---|---|
-| `mac/App.swift` | Menyu paneli, qoşulma, ekranın götürülməsi |
+| `mac/App.swift` | Qoşulma, ekranın götürülməsi |
+| `mac/Panel.swift` | Menyu panelinin görünüşü |
 | `mac/TabletDisplay.swift`, `VirtualDisplay.h` | Planşet üçün virtual Mac ekranı |
 | `mac/Windows.swift` | Pəncərə siyahısı və planşetə köçürmə |
 | `mac/Streamer.swift` | H.264 kodlama və kadrların növbəsi |
 | `mac/Link.swift` | Şifrəli bağlantı (Mac tərəfi) |
 | `android/.../Link.java` | Şifrəli bağlantı (planşet tərəfi) |
+| `android/.../Net.java` | Qoşulan cihazın yerli şəbəkədə olduğunu yoxlayır |
 | `android/.../Player.java` | Görüntünün açılması |
 | `android/.../MainActivity.java` | Planşet ekranı, şəbəkədə görünmə |
+| `testler/` | Mac və planşet kodunun birgə testi |
 | `brauzer-versiyasi/` | İlk versiya: WebRTC ilə brauzerdə göstərmə |
 
 ## Yığmaq
 
 - `mac/build.sh`: Xcode lazımdır.
 - `android/build.sh`: Android Studio, SDK 36 və build-tools 36.0.0 lazımdır.
+- `testler/run.sh`: tanışlığı və şifrəni planşetsiz yoxlayır. `Link.swift` və ya `Link.java` dəyişəndə mütləq işə sal.
 
 `android/dev.keystore` imza açarıdır. İtirmə və heç kimlə paylaşma: yeni APK köhnənin üstünə yalnız eyni açarla qurulur. `.gitignore` onu Git-dən kənarda saxlayır.
 

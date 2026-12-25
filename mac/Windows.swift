@@ -4,7 +4,8 @@ import AppKit
 import ApplicationServices
 
 struct OpenWindow: Identifiable, @unchecked Sendable {
-    let id: Int, app: String, title: String, element: AXUIElement
+    let id: Int, pid: pid_t, app: String, title: String, element: AXUIElement
+    var icon: NSImage? { NSRunningApplication(processIdentifier: pid)?.icon }
 }
 
 enum Windows {
@@ -32,7 +33,7 @@ enum Windows {
                 guard get(w, kAXSubroleAttribute) as? String == kAXStandardWindowSubrole, let f = frame(w), f.width > 200, f.height > 150,
                       !display.contains(CGPoint(x: f.midX, y: f.midY)) else { continue }
                 let t = get(w, kAXTitleAttribute) as? String ?? ""
-                out.append(OpenWindow(id: out.count, app: app.localizedName ?? "", title: t, element: w))
+                out.append(OpenWindow(id: out.count, pid: app.processIdentifier, app: app.localizedName ?? "", title: t, element: w))
             }
         }
         return out

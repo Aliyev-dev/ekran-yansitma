@@ -33,9 +33,9 @@ Mac (sender.js) --siqnal--> server.js --siqnal--> Planşet (viewer.js)
 
 **Məlum zəiflik:** səhifə HTTP ilə açılır, ona görə eyni Wi-Fi-ı dinləyən biri PIN-i görə, trafikə müdaxilə edə bilər. Ev şəbəkəsində istifadə et, açıq Wi-Fi-da yox. Həlli: HTTPS.
 
-## Növbəti addımlar
+## Vəziyyəti
 
-- [ ] Android APK (tam ekran, ekran sönmür)
-- [ ] Mac-ı şəbəkədə avtomatik tapmaq (mDNS)
+Bu, ilk versiyadır və ayrıca işləyir. Avtomatik tapma, uçdan-uca yoxlanan şifrə və Android tətbiqi əsas versiyadadır (`../README.md`). Burada qalan işlər:
+
 - [ ] HTTPS
 - [ ] Səs

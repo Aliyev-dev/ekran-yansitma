@@ -2,7 +2,9 @@ package az.ekran.yansitma;
 
 import android.app.Activity;
 import android.content.*;
-import android.graphics.Color;
+import android.content.res.ColorStateList;
+import android.graphics.*;
+import android.graphics.drawable.*;
 import android.net.nsd.*;
 import android.net.wifi.WifiManager;
 import android.os.*;
@@ -51,16 +53,23 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setGravity(Gravity.CENTER);
-        panel.setBackgroundColor(Color.rgb(16, 20, 24));
+        panel.setBackgroundColor(BACK);
         int pad = dp(32);
         panel.setPadding(pad, pad, pad, pad);
+        ImageView icon = new ImageView(this);
+        icon.setImageResource(R.drawable.icon);
+        panel.addView(icon, new LinearLayout.LayoutParams(dp(72), dp(72)));
         title = label(28, Color.WHITE);
+        title.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         text = label(18, Color.rgb(163, 176, 186));
-        code = label(56, Color.rgb(79, 195, 161));
+        text.setLineSpacing(0, 1.2f);
+        code = label(56, ACCENT);
+        code.setTypeface(Typeface.create(Typeface.MONOSPACE, Typeface.BOLD));
         code.setLetterSpacing(0.15f);
+        code.setPadding(dp(32), dp(8), dp(24), dp(8));
+        code.setBackground(rounded(CARD, 16));
         buttons = new LinearLayout(this);
-        forget = new Button(this);
-        forget.setText("Tanış Mac-ları unut");
+        forget = button("Tanış Mac-ları unut", false);
         forget.setOnClickListener(v -> {
             String me = prefs.getString("me", null);
             prefs.edit().clear().putString("me", me).apply();
@@ -87,6 +96,28 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
 
     // ---- Görünüş
 
+    private static final int BACK = Color.rgb(16, 20, 24), CARD = Color.rgb(32, 40, 48), ACCENT = Color.rgb(79, 195, 161);
+
+    private GradientDrawable rounded(int color, int radius) {
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(color);
+        d.setCornerRadius(dp(radius));
+        return d;
+    }
+    private Button button(String name, boolean main) {
+        Button b = new Button(this);
+        b.setText(name);
+        b.setAllCaps(false);
+        b.setTextSize(18);
+        b.setTextColor(main ? Color.rgb(8, 37, 28) : Color.WHITE);
+        b.setMinWidth(dp(160));
+        b.setMinHeight(dp(56));
+        b.setPadding(dp(24), 0, dp(24), 0);
+        b.setStateListAnimator(null);
+        b.setBackground(new RippleDrawable(ColorStateList.valueOf(Color.argb(70, 255, 255, 255)), rounded(main ? ACCENT : CARD, 14), null));
+        return b;
+    }
+
     private void waiting() {
         panel.setVisibility(View.VISIBLE);
         title.setText("Planşet hazırdır");
@@ -103,17 +134,17 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         code.setVisibility(View.VISIBLE);
         forget.setVisibility(View.GONE);
         buttons.removeAllViews();
-        for (boolean yes : new boolean[] {true, false}) {
-            Button b = new Button(this);
-            b.setText(yes ? "Qəbul et" : "Rədd et");
-            b.setTextSize(20);
+        for (boolean yes : new boolean[] {false, true}) {
+            Button b = button(yes ? "Qəbul et" : "Rədd et", yes);
             b.setOnClickListener(v -> {
                 answer.offer(yes);
                 buttons.setVisibility(View.GONE);
                 text.setText(yes ? "Kodu Mac-da yazıb təsdiqlə." : "");
                 if (!yes) dropPending();
             });
-            buttons.addView(b);
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, -2);
+            p.setMargins(dp(8), 0, dp(8), 0);
+            buttons.addView(b, p);
         }
         buttons.setVisibility(View.VISIBLE);
     }
@@ -213,8 +244,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         while (server == s) {
             try (Socket c = s.accept()) {
                 current = c;
-                InetAddress a = c.getInetAddress();
-                if (!a.isSiteLocalAddress() && !a.isLinkLocalAddress() && !a.isLoopbackAddress() && !isUniqueLocal(a)) continue;
+                if (!Net.isLocal(c.getInetAddress())) continue;
                 session(c, fast, sharp);
             } catch (Exception e) {
                 if (server == s) Log.i(TAG, "bağlantı bitdi: " + e);
@@ -225,7 +255,6 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             }
         }
     }
-    private static boolean isUniqueLocal(InetAddress a) { return a instanceof Inet6Address && (a.getAddress()[0] & 0xfe) == 0xfc; }
 
     private void session(Socket c, int fast, int sharp) throws Exception {
         BlockingQueue<Boolean> answer = new LinkedBlockingQueue<>();

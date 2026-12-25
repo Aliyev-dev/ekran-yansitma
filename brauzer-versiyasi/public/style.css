@@ -8,7 +8,10 @@ p { margin: 8px 0; color: var(--dim); }
 label { display: block; margin-top: 16px; }
 input { width: 100%; padding: 12px; margin-top: 6px; font: 600 28px ui-monospace, monospace; letter-spacing: .3em; text-align: center; color: var(--text); background: var(--bg); border: 1px solid #45525d; border-radius: 10px; }
 select { width: 100%; min-height: 48px; margin-top: 6px; padding: 0 12px; font: inherit; color: var(--text); background: var(--bg); border: 1px solid #45525d; border-radius: 10px; }
-button { width: 100%; min-height: 48px; margin-top: 16px; font: 600 17px system-ui; color: #08251c; background: var(--accent); border: 0; border-radius: 10px; cursor: pointer; }
+button { width: 100%; min-height: 48px; margin-top: 16px; font: 600 17px system-ui; color: #08251c; background: var(--accent); border: 0; border-radius: 10px; cursor: pointer; transition: filter .12s, transform .12s; }
+button:hover { filter: brightness(1.08); }
+button:active { transform: scale(.985); }
+button:disabled { opacity: .45; cursor: default; }
 button.stop { background: var(--bad); color: #35100c; }
 :focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 .big { font: 600 24px ui-monospace, monospace; color: var(--text); user-select: all; overflow-wrap: anywhere; }
