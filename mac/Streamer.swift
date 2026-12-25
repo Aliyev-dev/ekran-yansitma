@@ -25,7 +25,8 @@ final class Streamer: NSObject, SCStreamOutput, @unchecked Sendable {
     private var lastFrame = 0.0, lastEncode = 0.0, lastHeard = 0.0
     private var bitrate = 10_000_000, maxBitrate = 16_000_000
     private var blocked = 0, shown = 0, bytes = 0, delays = 0.0, ticks = 0
-    private var timer: DispatchSourceTimer?
+    private var timer: DispatchSourceTimer?, probeTimer: DispatchSourceTimer?
+    private var probes = 0
 
     private var now: Double { ProcessInfo.processInfo.systemUptime }
 
@@ -45,12 +46,18 @@ final class Streamer: NSObject, SCStreamOutput, @unchecked Sendable {
             t.setEventHandler { [weak self] in self?.tick() }
             t.resume()
             timer = t
+            probeTimer?.cancel()
+            let p = DispatchSource.makeTimerSource(queue: q)
+            p.schedule(deadline: .now(), repeating: .milliseconds(25))
+            p.setEventHandler { [weak self] in self?.probe() }
+            p.resume()
+            probeTimer = p
             pump()
         }
     }
 
     func detach() {
-        q.async { [self] in link = nil; timer?.cancel(); timer = nil; dropSession() }
+        q.async { [self] in link = nil; timer?.cancel(); timer = nil; probeTimer?.cancel(); probeTimer = nil; dropSession() }
     }
     func clear() { q.async { self.latest = nil; self.fresh = false } }
 
@@ -77,7 +84,7 @@ final class Streamer: NSObject, SCStreamOutput, @unchecked Sendable {
     /// Planşetdən gələn mesaj.
     func handle(_ m: Data) {
         q.async { [self] in
-            lastHeard = now
+            lastHeard = now; probes = 0
             switch m.first {
             case 5 where m.count == 5:
                 let n = m.u32(1)
@@ -173,6 +180,15 @@ final class Streamer: NSObject, SCStreamOutput, @unchecked Sendable {
         sentAt[seq] = start
         bytes += data.count
         link.send(Data([2]) + Data(u32: seq) + data)
+    }
+
+    /// Wi-Fi-da paket itəndə TCP itkini yalnız arxasınca yeni məlumat gələndə tez hiss edir, yoxsa ~200 ms gözləyir.
+    /// Biz isə təsdiqsiz kadr çoxalanda susuruq. Ona görə cavab gecikəndə kiçik siqnal göndəririk; planşet də
+    /// cavab verir və bu, əks istiqamətdə itən təsdiqi eyni yolla bərpa edir.
+    private func probe() {
+        guard let link, seq != acked, now - lastHeard > 0.045, probes < 12 else { return }
+        probes += 1
+        link.send(Data([4]))
     }
 
     // MARK: Nəzarət (saniyədə 10 dəfə)
