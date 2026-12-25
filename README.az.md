@@ -4,6 +4,10 @@
 
 Mac üçün simsiz ikinci ekran: Android planşeti eyni Wi-Fi üzərindən Mac-ın ayrıca ekranına çevirir. AirPlay istifadə etmir, ona görə televizor eyni vaxtda AirPlay ilə qoşulu qala bilir.
 
+[![Android APK yüklə](sekiller/apk-yukle.svg)](https://github.com/Aliyev-dev/ekran-yansitma/releases/latest/download/EkranYansitma.apk)
+
+Android 8+ üçündür. Planşet tətbiqi Mac tətbiqi ilə birlikdə işləyir, onu hələlik özün [yığmalısan](#yığmaq).
+
 <p>
   <img src="sekiller/panel.png" width="340" alt="Mac paneli: sürət, gecikmə, planşetin yeri və görüntü seçimi">
   <img src="sekiller/kod.png" width="340" alt="Mac paneli: planşetdəki 6 rəqəmli kodun yazılması">
@@ -13,9 +17,7 @@ Mac üçün simsiz ikinci ekran: Android planşeti eyni Wi-Fi üzərindən Mac-�
 
 ## Qurmaq
 
-Hazır fayl hələ paylaşılmır, əvvəlcə [yığmaq](#yığmaq) lazımdır.
-
-- **Planşet:** `android/build.sh` işə sal, yaranan `dist/EkranYansitma.apk` faylını planşetə köçür və quraşdır (Android 8+).
+- **Planşet:** planşetdə [APK-nı yüklə](https://github.com/Aliyev-dev/ekran-yansitma/releases/latest/download/EkranYansitma.apk), aç və quraşdır (Android 8+). Android brauzerdən quraşdırmaya icazə istəyəcək.
 - **Mac:** `mac/build.sh` işə sal, yaranan `dist/Ekran Yansitma.app` tətbiqini Applications qovluğuna köçür (Apple Silicon, macOS 15+).
 
 ## İstifadə
