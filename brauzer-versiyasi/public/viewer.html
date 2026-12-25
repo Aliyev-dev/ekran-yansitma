@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="az">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ekran yansıtma</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<main id="login">
+  <h1>Mac ekranına qoşul</h1>
+  <form id="form">
+    <label for="pin">Mac-da görünən 6 rəqəmli PIN</label>
+    <input id="pin" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off" required>
+    <button>Qoşul</button>
+  </form>
+  <p id="error" class="error" role="alert"></p>
+</main>
+<div id="screen" hidden>
+  <video id="video" muted autoplay playsinline></video>
+  <div id="status" role="status">Mac-da "Ekranı paylaş" düyməsini gözləyirəm…</div>
+</div>
+<script src="/viewer.js" type="module"></script>
+</body>
+</html>

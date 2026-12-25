@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="az">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ekran yansıtma – Mac</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<main>
+  <h1>Mac ekranını göndər</h1>
+  <p>Planşetdə Chrome-da bu ünvanı aç:</p>
+  <div id="urls" class="big"></div>
+  <p>PIN:</p>
+  <div id="pin" class="big"></div>
+  <label for="mode">Rejim</label>
+  <select id="mode">
+    <option value="fast">Ən axıcı (1280×800)</option>
+    <option value="balanced" selected>Balans (1920×1200)</option>
+    <option value="sharp">Ən aydın yazı (2560×1600)</option>
+  </select>
+  <button id="toggle">Ekranı paylaş</button>
+  <p id="state" role="status">Paylaşma dayanıb.</p>
+  <p id="error" class="error" role="alert"></p>
+  <p id="stats"></p>
+</main>
+<script src="/sender.js" type="module"></script>
+</body>
+</html>
