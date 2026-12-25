@@ -6,9 +6,9 @@ Turns an Android tablet into a wireless extra display for a Mac. The tablet appe
 
 It does not use AirPlay, so a TV can stay connected over AirPlay at the same time. I use it with three displays: the Mac, a TV and the tablet.
 
-[![Download Android APK](sekiller/download-apk.svg)](https://github.com/Aliyev-dev/ekran-yansitma/releases/latest/download/EkranYansitma.apk)
+[![Download for Mac](sekiller/download-mac.svg)](https://github.com/Aliyev-dev/ekran-yansitma/releases/latest/download/EkranYansitma-Mac.zip) [![Download Android APK](sekiller/download-apk.svg)](https://github.com/Aliyev-dev/ekran-yansitma/releases/latest/download/EkranYansitma.apk)
 
-Android 8 or later. The tablet app needs the Mac app, which you currently [build yourself](#build-and-install).
+You need both apps: one on the Mac (Apple Silicon, macOS 15 or later) and one on the tablet (Android 8 or later). See [Install](#install).
 
 <p>
   <img src="sekiller/panel.png" width="340" alt="Mac menu bar panel with frame rate, latency, tablet position and picture mode">
@@ -64,21 +64,23 @@ The tablet showed about 40–53 frames per second in these runs. Results depend 
 
 The protocol is my own design and has not been independently audited.
 
-## Build and install
+## Install
 
-Requires an Apple Silicon Mac with macOS 15 or later and a tablet with Android 8 or later. The tablet app is [ready to download](https://github.com/Aliyev-dev/ekran-yansitma/releases/latest/download/EkranYansitma.apk); the Mac app has to be built.
+1. **Mac:** download [EkranYansitma-Mac.zip](https://github.com/Aliyev-dev/ekran-yansitma/releases/latest/download/EkranYansitma-Mac.zip), unzip it and move **Ekran Yansitma** to Applications.
+2. Open it. macOS blocks it the first time because the app is not notarized by Apple. Go to System Settings → Privacy & Security, scroll down and click **Open Anyway**. Only do this if you trust this project; you can also [build it from source](#build-from-source).
+3. **Tablet:** download [EkranYansitma.apk](https://github.com/Aliyev-dev/ekran-yansitma/releases/latest/download/EkranYansitma.apk), open it and allow installs from your browser when Android asks.
+4. Open both apps on the same Wi-Fi network.
+5. Pick the tablet in the Mac's menu bar panel, type the 6-digit code and tap **Qəbul et** (Accept) on the tablet.
+
+macOS asks for the Screen Recording and Local Network permissions. Accessibility is optional and only needed to send a window to the tablet with one click. After updating the Mac app you may have to grant these again.
+
+## Build from source
 
 | Command | Result | Needs |
 |---|---|---|
 | `mac/build.sh` | `dist/Ekran Yansitma.app` | Xcode |
 | `android/build.sh` | `dist/EkranYansitma.apk` | Android Studio, SDK 36, build-tools 36.0.0 |
 | `testler/run.sh` | Runs the Mac and tablet protocol code against each other, no tablet needed | Both |
-
-1. Copy the app to Applications and install the APK on the tablet. Android asks you to allow installs from the browser or file manager you open it with.
-2. Open both apps on the same Wi-Fi network.
-3. Pick the tablet in the Mac's menu bar panel, type the 6-digit code and tap **Qəbul et** (Accept) on the tablet.
-
-macOS asks for the Screen Recording permission. Accessibility is optional and only needed to send a window to the tablet with one click.
 
 The first Android build creates a signing key, `android/dev.keystore`. An APK you build yourself cannot update the downloaded one, so uninstall that first. Keep it private and backed up, because updates must be signed with the same key.
 
